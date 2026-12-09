@@ -9,6 +9,7 @@ mod fonts;
 mod i18n;
 mod layout;
 mod links;
+mod locale_format;
 mod menu;
 mod palette;
 mod plugins;

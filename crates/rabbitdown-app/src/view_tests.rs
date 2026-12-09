@@ -439,7 +439,7 @@ fn switching_language_updates_ui_texts(cx: &mut TestAppContext) {
     // メニュー（ヘルプ → English）から切り替える
     cx.update(|window, cx| {
         view.update(cx, |v, cx| {
-            v.run_menu_item(Box::new(crate::view::SetLanguageEn), window, cx)
+            v.run_menu_item(Box::new(crate::i18n::SetLanguageEn), window, cx)
         })
     });
     cx.run_until_parked();

@@ -102,7 +102,7 @@ The language at startup is chosen in this order:
 
 Settings file location: `~/.config/rabbitdown/settings.conf` on Linux, `~/Library/Application Support/RabbitDown/settings.conf` on macOS, and `%APPDATA%\RabbitDown\settings.conf` on Windows.
 
-Translations live in `crates/rabbitdown-app/src/i18n.rs`; the comment at the top of that file explains how to add a language. Every text is an array with one entry per language, so a missing translation is a compile error.
+Translations live in `crates/rabbitdown-app/locales/`, one file per language (`en.toml`, `ja.toml`). To add a language, copy `en.toml` to `<code>.toml`, translate it, and set `_name` to the language's own name; it then appears in the language menu automatically. The build checks every file against English and fails on missing keys or mismatched placeholders such as `{path}`.
 
 ## Project layout
 

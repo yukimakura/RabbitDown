@@ -102,7 +102,7 @@ tar.gz 版はライブラリを同梱しないため、libxkbcommon が必要（
 
 設定ファイルの場所: Linux は `~/.config/rabbitdown/settings.conf`、macOS は `~/Library/Application Support/RabbitDown/settings.conf`、Windows は `%APPDATA%\RabbitDown\settings.conf`。
 
-翻訳は `crates/rabbitdown-app/src/i18n.rs` にある。言語を追加する手順は、ファイル先頭のコメントを参照。各文言を言語数と同じ長さの配列で持っているため、訳が欠けているとコンパイルエラーになる。
+翻訳は `crates/rabbitdown-app/locales/` に、1言語1ファイル（`en.toml`、`ja.toml`）で置いてある。言語を追加するには、`en.toml` を `<言語コード>.toml` としてコピーして訳し、`_name` にその言語自身での言語名を書く。それだけで言語メニューに並ぶ。ビルド時に英語と照らし合わせ、キーの不足や `{path}` などの差し込み部分の食い違いがあればビルドを止める。
 
 ## 構成
 

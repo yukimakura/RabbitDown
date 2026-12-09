@@ -2,7 +2,7 @@
 
 use gpui::Action;
 
-use crate::i18n::{Lang, T};
+use crate::i18n::{Lang, T, set_language_action};
 use crate::view::*;
 
 /// メニュー項目。
@@ -27,14 +27,6 @@ fn item(label: &str, action: fn() -> Box<dyn Action>, shortcut: Option<&'static 
         label: label.to_string(),
         action,
         shortcut,
-    }
-}
-
-/// 言語を切り替えるアクション。
-pub fn set_language_action(lang: Lang) -> fn() -> Box<dyn Action> {
-    match lang {
-        Lang::En => || Box::new(SetLanguageEn),
-        Lang::Ja => || Box::new(SetLanguageJa),
     }
 }
 

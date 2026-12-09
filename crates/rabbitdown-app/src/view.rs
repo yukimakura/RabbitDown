@@ -71,8 +71,6 @@ actions!(
         NewFile,
         ShowShortcuts,
         ShowAbout,
-        SetLanguageEn,
-        SetLanguageJa,
     ]
 );
 
@@ -457,14 +455,6 @@ impl EditorView {
     pub(crate) fn set_language(&mut self, lang: Lang, cx: &mut Context<Self>) {
         self.open_menu = None;
         crate::set_language(lang, cx);
-    }
-
-    fn set_language_en(&mut self, _: &SetLanguageEn, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_language(Lang::En, cx);
-    }
-
-    fn set_language_ja(&mut self, _: &SetLanguageJa, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_language(Lang::Ja, cx);
     }
 
     fn new_file(&mut self, _: &NewFile, window: &mut Window, cx: &mut Context<Self>) {
@@ -1339,8 +1329,7 @@ impl Render for EditorView {
                     .on_action(cx.listener(Self::new_file))
                     .on_action(cx.listener(Self::show_shortcuts))
                     .on_action(cx.listener(Self::show_about))
-                    .on_action(cx.listener(Self::set_language_en))
-                    .on_action(cx.listener(Self::set_language_ja))
+                    .map(|el| crate::i18n::on_language_actions(el, cx))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
