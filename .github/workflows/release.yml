@@ -68,7 +68,7 @@ jobs:
 
   macos:
     needs: version
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build (universal)
@@ -89,7 +89,7 @@ jobs:
 
   windows:
     needs: version
-    runs-on: windows-2022
+    runs-on: windows-latest
     env:
       # VC++ ランタイムを静的リンクし、別途インストール不要にする
       RUSTFLAGS: -C target-feature=+crt-static
