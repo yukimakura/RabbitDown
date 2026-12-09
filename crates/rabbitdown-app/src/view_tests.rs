@@ -12,7 +12,11 @@ use rabbitdown_plugin_api::Registry;
 use crate::view::{EditorView, Modal, resolve_save_path};
 
 fn setup(cx: &mut TestAppContext) -> (Entity<EditorView>, &mut VisualTestContext) {
-    cx.update(|cx| cx.bind_keys(crate::key_bindings()));
+    cx.update(|cx| {
+        cx.bind_keys(crate::key_bindings());
+        // 既存のテストは日本語の文言で書いているため日本語にする
+        cx.set_global(crate::i18n::Lang::Ja);
+    });
     let mut registry = Registry::new();
     for p in crate::plugins::builtin() {
         registry.register(p).unwrap();
@@ -425,4 +429,50 @@ fn ctrl_backspace_removes_path_segment(cx: &mut TestAppContext) {
     assert_eq!(input(cx), "/a/b/");
     cx.simulate_keystrokes("ctrl-backspace");
     assert_eq!(input(cx), "/a/");
+}
+
+#[gpui::test]
+fn switching_language_updates_ui_texts(cx: &mut TestAppContext) {
+    use crate::i18n::{Lang, T};
+    let (view, cx) = setup(cx);
+    assert_eq!(view.read_with(cx, |v, _| v.title()), "無題 — RabbitDown");
+    // メニュー（ヘルプ → English）から切り替える
+    cx.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            v.run_menu_item(Box::new(crate::view::SetLanguageEn), window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |v, _| v.lang), Lang::En);
+    assert_eq!(
+        view.read_with(cx, |v, _| v.title()),
+        "Untitled — RabbitDown"
+    );
+    // パレットのコマンド名とプラグインのコマンド名も英語になる
+    let titles: Vec<String> = view.read_with(cx, |v, _| {
+        v.commands().into_iter().map(|c| c.title).collect()
+    });
+    assert!(titles.contains(&"Save As".to_string()));
+    assert!(titles.contains(&"Word Count: Count characters".to_string()));
+    assert!(titles.contains(&"Language: 日本語".to_string()));
+    // パレットから日本語に戻す
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_input("language: ");
+    cx.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            v.replace_text_in_range(None, "日本語", window, cx)
+        })
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |v, _| v.lang), Lang::Ja);
+    assert_eq!(view.read_with(cx, |v, _| v.lang.t(T::MenuFile)), "ファイル");
+}
+
+#[test]
+fn save_path_errors_are_localized() {
+    use crate::i18n::Lang;
+    let err = resolve_save_path("", None).unwrap_err();
+    assert_eq!(err.message(Lang::En), "Enter a file name");
+    assert_eq!(err.message(Lang::Ja), "ファイル名を入力してください");
 }

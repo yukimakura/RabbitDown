@@ -4,6 +4,7 @@ use gpui::{
     AnyElement, Context, MouseButton, ParentElement, Window, deferred, div, prelude::*, px,
 };
 
+use crate::i18n::T;
 use crate::menu::{self, Entry};
 use crate::theme::Theme;
 use crate::view::{EditorView, Modal};
@@ -13,7 +14,7 @@ const MENU_BAR_HEIGHT: f32 = 28.;
 /// アプリ内メニューバー（macOS ではネイティブメニューを使うので表示しない）。
 pub fn menu_bar(view: &EditorView, theme: &Theme, cx: &mut Context<EditorView>) -> AnyElement {
     let open = view.open_menu;
-    let menus = menu::menus();
+    let menus = menu::menus(view.lang);
     let mut bar = div()
         .flex()
         .flex_row()
@@ -94,16 +95,17 @@ pub fn menu_bar(view: &EditorView, theme: &Theme, cx: &mut Context<EditorView>) 
                                 .py_1()
                                 .cursor_pointer()
                                 .hover(|s| s.bg(theme.selection))
-                                .child(*label)
+                                .child(label.clone())
                                 .child(div().text_color(theme.muted).child(shortcut))
                                 .on_mouse_down(
                                     MouseButton::Left,
                                     cx.listener(move |this, _, window, cx| {
                                         cx.stop_propagation();
-                                        if let Some(Entry::Item { action, .. }) = menu::menus()
-                                            .into_iter()
-                                            .nth(i)
-                                            .and_then(|m| m.entries.into_iter().nth(j))
+                                        if let Some(Entry::Item { action, .. }) =
+                                            menu::menus(this.lang)
+                                                .into_iter()
+                                                .nth(i)
+                                                .and_then(|m| m.entries.into_iter().nth(j))
                                         {
                                             this.run_menu_item(action(), window, cx);
                                         }
@@ -129,6 +131,7 @@ pub fn modal(
     cx: &mut Context<EditorView>,
 ) -> Option<AnyElement> {
     let modal = view.modal.as_ref()?;
+    let lang = view.lang;
     // ウィンドウが低くても閉じ方の案内まで見えるよう、高さを画面に合わせる
     let viewport_h = window.viewport_size().height;
     let top_pad = px(48.).min(viewport_h * 0.08);
@@ -150,23 +153,28 @@ pub fn modal(
             .w(px(440.))
             .items_center()
             .child(gpui::img(app_icon()).size(px(96.)))
-            .child(div().text_size(px(22.)).font_weight(gpui::FontWeight::BOLD).child("RabbitDown"))
+            .child(
+                div()
+                    .text_size(px(22.))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .child("RabbitDown"),
+            )
             .child(
                 div()
                     .text_color(theme.muted)
-                    .child(format!("バージョン {}", env!("CARGO_PKG_VERSION"))),
+                    .child(lang.version(env!("CARGO_PKG_VERSION"))),
             )
-            .child(div().child("書いたその場で整形表示される、高速な Markdown エディタ。"))
+            .child(div().child(lang.t(T::AppDescription)))
             .child(
                 div()
                     .text_color(theme.muted)
                     .text_size(px(13.))
-                    .child("Rust + GPUI 製 / Linux・macOS・Windows 対応 / ライセンス: GPL-3.0"),
+                    .child(lang.t(T::AppTech)),
             )
-            .child(footer(theme, "Esc または Enter で閉じる")),
+            .child(footer(theme, lang.t(T::CloseHint))),
         Modal::Shortcuts => {
             let mut list = div().flex().flex_col().gap_1().text_size(px(13.));
-            for m in menu::menus() {
+            for m in menu::menus(lang) {
                 list = list.child(
                     div()
                         .mt_2()
@@ -180,22 +188,35 @@ pub fn modal(
                         ..
                     } = e
                     {
-                        list = list.child(row(theme, menu::shortcut_label(keys), label.to_string()));
+                        list = list.child(row(theme, menu::shortcut_label(keys), label));
                     }
                 }
             }
-            list = list.child(div().mt_2().font_weight(gpui::FontWeight::BOLD).child("編集中の操作"));
-            for (keys, desc) in menu::extra_shortcuts() {
+            list = list.child(
+                div()
+                    .mt_2()
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .child(lang.t(T::SectionEditing)),
+            );
+            for (keys, desc) in menu::extra_shortcuts(lang) {
                 list = list.child(row(theme, keys, desc.to_string()));
             }
             list = list
-                .child(div().mt_2().font_weight(gpui::FontWeight::BOLD).child("表示について"))
-                .child(div().child(
-                    "カーソルのある行だけ Markdown 記号が見え、他の行は整形して表示されます。コードブロックと表はブロック全体が切り替わります。",
-                ));
+                .child(
+                    div()
+                        .mt_2()
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .child(lang.t(T::SectionDisplay)),
+                )
+                .child(div().child(lang.t(T::DisplayExplain)));
             card.w(px(620.))
                 .max_h(card_max_h)
-                .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::BOLD).child("使い方とキー操作"))
+                .child(
+                    div()
+                        .text_size(px(18.))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .child(lang.t(T::Usage)),
+                )
                 .child(
                     div()
                         .id("shortcuts-scroll")
@@ -203,16 +224,21 @@ pub fn modal(
                         .max_h(list_max_h)
                         .child(list),
                 )
-                .child(footer(theme, "Esc または Enter で閉じる"))
+                .child(footer(theme, lang.t(T::CloseHint)))
         }
         Modal::SavePath { input, error } => card
             .w(px(560.))
-            .child(div().text_size(px(16.)).font_weight(gpui::FontWeight::BOLD).child("名前を付けて保存"))
+            .child(
+                div()
+                    .text_size(px(16.))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .child(lang.t(T::SaveAsTitle)),
+            )
             .child(
                 div()
                     .text_size(px(13.))
                     .text_color(theme.muted)
-                    .child("保存先のパスを入力してください（相対パスは作業ディレクトリ基準、拡張子省略時は .md）"),
+                    .child(lang.t(T::SaveAsPrompt)),
             )
             .child(
                 div()
@@ -228,7 +254,7 @@ pub fn modal(
             .when_some(error.clone(), |d, e| {
                 d.child(div().text_size(px(13.)).text_color(gpui::red()).child(e))
             })
-            .child(footer(theme, "Enter で保存 / Esc でキャンセル")),
+            .child(footer(theme, lang.t(T::SaveAsHint))),
     };
 
     Some(

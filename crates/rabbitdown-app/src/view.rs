@@ -16,6 +16,7 @@ use rabbitdown_core::{EditorState, Motion, Selection, text};
 use rabbitdown_plugin_api::{CommandContext, Effect, Registry};
 
 use crate::element::{EditorElement, Frame, HeightIndex};
+use crate::i18n::{Lang, T};
 use crate::links;
 use crate::palette::{Command, CommandKind, Palette};
 use crate::theme::Theme;
@@ -70,6 +71,8 @@ actions!(
         NewFile,
         ShowShortcuts,
         ShowAbout,
+        SetLanguageEn,
+        SetLanguageJa,
     ]
 );
 
@@ -123,10 +126,19 @@ pub struct EditorView {
     pub(crate) modal: Option<Modal>,
     /// 開いているメニュー（メニューバーの位置）
     pub(crate) open_menu: Option<usize>,
+    /// 表示言語（グローバルの `Lang` に追従する）
+    pub(crate) lang: Lang,
 }
 
 impl EditorView {
     pub fn new(plugins: Rc<Registry>, cx: &mut Context<Self>) -> Self {
+        // 言語が切り替わったら表示し直す
+        cx.observe_global::<Lang>(|this, cx| {
+            this.lang = *cx.global::<Lang>();
+            this.last_title.clear();
+            cx.notify();
+        })
+        .detach();
         Self {
             state: EditorState::new(""),
             focus_handle: cx.focus_handle(),
@@ -156,6 +168,7 @@ impl EditorView {
             palette: None,
             modal: None,
             open_menu: None,
+            lang: cx.try_global::<Lang>().copied().unwrap_or(Lang::En),
         }
     }
 
@@ -363,26 +376,36 @@ impl EditorView {
     /// パレットに並べるコマンド（組み込み＋プラグイン）。
     pub(crate) fn commands(&self) -> Vec<Command> {
         let builtin = [
-            ("ファイルを開く", "open"),
-            ("保存", "save"),
-            ("名前を付けて保存", "save_as"),
-            ("太字", "bold"),
-            ("斜体", "italic"),
-            ("インラインコード", "code"),
-            ("すべて選択", "select_all"),
-            ("元に戻す", "undo"),
-            ("やり直す", "redo"),
+            (T::New, "new"),
+            (T::Open, "open"),
+            (T::Save, "save"),
+            (T::SaveAs, "save_as"),
+            (T::Bold, "bold"),
+            (T::Italic, "italic"),
+            (T::InlineCode, "code"),
+            (T::SelectAll, "select_all"),
+            (T::Undo, "undo"),
+            (T::Redo, "redo"),
+            (T::Usage, "usage"),
+            (T::About, "about"),
         ];
         let mut v: Vec<Command> = builtin
             .iter()
             .map(|(t, id)| Command {
-                title: (*t).into(),
+                title: self.lang.t(*t).trim_end_matches('…').to_string(),
                 kind: CommandKind::Builtin(id),
             })
             .collect();
+        // 言語の切り替えもパレットから行えるようにする
+        for l in Lang::ALL {
+            v.push(Command {
+                title: format!("{}: {}", self.lang.t(T::Language), l.native_name()),
+                kind: CommandKind::Builtin(l.code()),
+            });
+        }
         for p in self.plugins.plugins() {
             let m = p.manifest();
-            for c in p.commands() {
+            for c in p.commands(self.lang.code()) {
                 v.push(Command {
                     title: format!("{}: {}", m.name, c.title),
                     kind: CommandKind::Plugin(format!("{}/{}", m.id, c.id)),
@@ -430,6 +453,20 @@ impl EditorView {
         self.show_modal(Modal::About, cx);
     }
 
+    /// 表示言語を切り替えて設定に保存する（すべてのウィンドウに反映される）。
+    pub(crate) fn set_language(&mut self, lang: Lang, cx: &mut Context<Self>) {
+        self.open_menu = None;
+        crate::set_language(lang, cx);
+    }
+
+    fn set_language_en(&mut self, _: &SetLanguageEn, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_language(Lang::En, cx);
+    }
+
+    fn set_language_ja(&mut self, _: &SetLanguageJa, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_language(Lang::Ja, cx);
+    }
+
     fn new_file(&mut self, _: &NewFile, window: &mut Window, cx: &mut Context<Self>) {
         self.open_menu = None;
         self.confirm_discard(window, cx, |this, _, cx| {
@@ -440,7 +477,7 @@ impl EditorView {
             this.scroll_top = px(0.);
             this.heights = HeightIndex::default();
             this.infos_version = None;
-            this.status = Some("新しい文書を作成しました".into());
+            this.status = Some(this.lang.t(T::NewDocument).into());
             cx.notify();
         });
     }
@@ -474,8 +511,9 @@ impl EditorView {
         };
         match resolve_save_path(input, std::env::current_dir().ok().as_deref()) {
             Err(e) => {
+                let msg = e.message(self.lang);
                 if let Some(Modal::SavePath { error, .. }) = self.modal.as_mut() {
-                    *error = Some(e);
+                    *error = Some(msg);
                 }
                 cx.notify();
             }
@@ -483,11 +521,12 @@ impl EditorView {
                 self.modal = None;
                 let overwrite = path.exists() && Some(&path) != self.path.as_ref();
                 if overwrite {
+                    let lang = self.lang;
                     let rx = window.prompt(
                         PromptLevel::Warning,
-                        "同じ名前のファイルがあります",
-                        Some(&format!("{} を上書きしますか？", path.display())),
-                        &["上書き", "キャンセル"],
+                        lang.t(T::OverwriteTitle),
+                        Some(&lang.overwrite_question(&path.display().to_string())),
+                        &[lang.t(T::Overwrite), lang.t(T::Cancel)],
                         cx,
                     );
                     cx.spawn_in(window, async move |this, cx| {
@@ -521,6 +560,12 @@ impl EditorView {
                 "select_all" => self.select_all(&SelectAll, window, cx),
                 "undo" => self.undo(&Undo, window, cx),
                 "redo" => self.redo(&Redo, window, cx),
+                "new" => self.new_file(&NewFile, window, cx),
+                "usage" => self.show_modal(Modal::Shortcuts, cx),
+                "about" => self.show_modal(Modal::About, cx),
+                code if Lang::from_tag(code).is_some() => {
+                    self.set_language(Lang::from_tag(code).unwrap(), cx)
+                }
                 other => log::warn!("unknown builtin command: {other}"),
             },
         }
@@ -659,7 +704,7 @@ impl EditorView {
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "無題".into());
+            .unwrap_or_else(|| self.lang.t(T::Untitled).into());
         let dirty = if self.state.is_dirty() { " ●" } else { "" };
         format!("{name}{dirty} — RabbitDown")
     }
@@ -709,10 +754,10 @@ impl EditorView {
         match std::fs::write(&path, bytes) {
             Ok(()) => {
                 self.state.mark_saved();
-                self.status = Some(format!("保存しました: {}", path.display()));
+                self.status = Some(self.lang.saved(&path.display().to_string()));
                 self.path = Some(path);
             }
-            Err(e) => self.status = Some(format!("保存に失敗しました: {e}")),
+            Err(e) => self.status = Some(self.lang.save_failed(&e.to_string())),
         }
         cx.notify();
     }
@@ -727,11 +772,12 @@ impl EditorView {
         if !self.state.is_dirty() {
             return then(self, window, cx);
         }
+        let lang = self.lang;
         let rx = window.prompt(
             PromptLevel::Warning,
-            "変更が保存されていません",
-            Some("保存せずに続けると、変更は失われます。"),
-            &["破棄して続ける", "キャンセル"],
+            lang.t(T::UnsavedTitle),
+            Some(lang.t(T::UnsavedDetail)),
+            &[lang.t(T::Discard), lang.t(T::Cancel)],
             cx,
         );
         cx.spawn_in(window, async move |this, cx| {
@@ -761,7 +807,7 @@ impl EditorView {
                     }
                     Ok(Ok(None)) => {}
                     _ => {
-                        this.status = Some("ファイルダイアログを開けませんでした".into());
+                        this.status = Some(this.lang.t(T::FileDialogFailed).into());
                         cx.notify();
                     }
                 })
@@ -778,9 +824,14 @@ impl EditorView {
     /// ファイルを読み込む。失敗した場合は現在の文書とパスをそのまま残す
     /// （読めなかったファイルを空の内容で上書きしないため）。
     pub fn load(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let lang = self.lang;
         let result = std::fs::read(&path)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| file::decode(&bytes).map_err(|e| e.to_string()));
+            .and_then(|bytes| {
+                file::decode(&bytes).map_err(|e| match e {
+                    file::LoadError::NotUtf8 => lang.t(T::NotUtf8).to_string(),
+                })
+            });
         match result {
             Ok(loaded) => {
                 self.state.reset(&loaded.text);
@@ -792,7 +843,7 @@ impl EditorView {
                 self.infos_version = None;
                 self.status = None;
             }
-            Err(e) => self.status = Some(format!("{} を開けませんでした: {e}", path.display())),
+            Err(e) => self.status = Some(lang.open_failed(&path.display().to_string(), &e)),
         }
         cx.notify();
     }
@@ -817,6 +868,7 @@ impl EditorView {
             let ctx = CommandContext {
                 document: self.state.doc(),
                 selection: self.state.selection().range(),
+                locale: self.lang.code(),
             };
             self.plugins.run_command(id, &ctx)
         };
@@ -934,7 +986,31 @@ impl EditorView {
         let col = rope
             .byte_slice(text::line_start(rope, line)..head)
             .len_chars();
-        format!("{}行 {}列 · {}文字", line + 1, col + 1, rope.len_chars())
+        self.lang.cursor_status(line + 1, col + 1, rope.len_chars())
+    }
+}
+
+/// 保存先パスの入力エラー。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum SavePathError {
+    EmptyName,
+    NoHome,
+    NoCwd,
+    IsDir,
+    FolderNotFound(PathBuf),
+    BadPath,
+}
+
+impl SavePathError {
+    pub(crate) fn message(&self, lang: Lang) -> String {
+        match self {
+            SavePathError::EmptyName => lang.t(T::ErrEmptyName).into(),
+            SavePathError::NoHome => lang.t(T::ErrNoHome).into(),
+            SavePathError::NoCwd => lang.t(T::ErrNoCwd).into(),
+            SavePathError::IsDir => lang.t(T::ErrIsDir).into(),
+            SavePathError::FolderNotFound(d) => lang.folder_not_found(&d.display().to_string()),
+            SavePathError::BadPath => lang.t(T::ErrBadPath).into(),
+        }
     }
 }
 
@@ -942,30 +1018,30 @@ impl EditorView {
 pub(crate) fn resolve_save_path(
     input: &str,
     cwd: Option<&std::path::Path>,
-) -> Result<PathBuf, String> {
+) -> Result<PathBuf, SavePathError> {
     let input = input.trim();
     if input.is_empty() {
-        return Err("ファイル名を入力してください".into());
+        return Err(SavePathError::EmptyName);
     }
     let mut path = if let Some(rest) = input.strip_prefix("~/") {
-        let home = std::env::var_os("HOME").ok_or("ホームディレクトリが分かりません")?;
+        let home = std::env::var_os("HOME").ok_or(SavePathError::NoHome)?;
         PathBuf::from(home).join(rest)
     } else {
         PathBuf::from(input)
     };
     if path.is_relative() {
-        path = cwd.ok_or("作業ディレクトリが分かりません")?.join(path);
+        path = cwd.ok_or(SavePathError::NoCwd)?.join(path);
     }
     if input.ends_with('/') || path.is_dir() {
-        return Err("フォルダではなくファイル名を指定してください".into());
+        return Err(SavePathError::IsDir);
     }
     if path.extension().is_none() {
         path.set_extension("md");
     }
     match path.parent() {
         Some(dir) if dir.is_dir() => Ok(path),
-        Some(dir) => Err(format!("フォルダが見つかりません: {}", dir.display())),
-        None => Err("保存先が正しくありません".into()),
+        Some(dir) => Err(SavePathError::FolderNotFound(dir.to_path_buf())),
+        None => Err(SavePathError::BadPath),
     }
 }
 
@@ -1127,7 +1203,7 @@ impl Render for EditorView {
             self.path
                 .as_ref()
                 .map(|p| p.display().to_string())
-                .unwrap_or_else(|| "無題".into())
+                .unwrap_or_else(|| self.lang.t(T::Untitled).into())
         });
         let status_right = self.cursor_status();
         let entity: Entity<Self> = cx.entity();
@@ -1136,7 +1212,7 @@ impl Render for EditorView {
             let items = p.matches();
             let sel = p.selected.min(items.len().saturating_sub(1));
             let (query, query_color) = if p.query.is_empty() {
-                ("コマンドを入力…".to_string(), theme.muted)
+                (self.lang.t(T::PalettePlaceholder).to_string(), theme.muted)
             } else {
                 (p.query.clone(), theme.text)
             };
@@ -1182,7 +1258,7 @@ impl Render for EditorView {
                                     .px_2()
                                     .py_1()
                                     .text_color(theme.muted)
-                                    .child("一致するコマンドはありません"),
+                                    .child(self.lang.t(T::PaletteNoMatch)),
                             )
                         }),
                 )
@@ -1263,6 +1339,8 @@ impl Render for EditorView {
                     .on_action(cx.listener(Self::new_file))
                     .on_action(cx.listener(Self::show_shortcuts))
                     .on_action(cx.listener(Self::show_about))
+                    .on_action(cx.listener(Self::set_language_en))
+                    .on_action(cx.listener(Self::set_language_ja))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))

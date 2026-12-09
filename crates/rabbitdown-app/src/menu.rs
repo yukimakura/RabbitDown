@@ -2,12 +2,13 @@
 
 use gpui::Action;
 
+use crate::i18n::{Lang, T};
 use crate::view::*;
 
 /// メニュー項目。
 pub enum Entry {
     Item {
-        label: &'static str,
+        label: String,
         /// 実行するアクションを作る（`Box<dyn Action>` は複製できないため関数で持つ）
         action: fn() -> Box<dyn Action>,
         /// キー割り当て（GPUI の表記。表示用、`key_bindings()` と一致することをテストで確認）
@@ -21,69 +22,82 @@ pub struct MenuDef {
     pub entries: Vec<Entry>,
 }
 
-fn item(
-    label: &'static str,
-    action: fn() -> Box<dyn Action>,
-    shortcut: Option<&'static str>,
-) -> Entry {
+fn item(label: &str, action: fn() -> Box<dyn Action>, shortcut: Option<&'static str>) -> Entry {
     Entry::Item {
-        label,
+        label: label.to_string(),
         action,
         shortcut,
     }
 }
 
-pub fn menus() -> Vec<MenuDef> {
+/// 言語を切り替えるアクション。
+pub fn set_language_action(lang: Lang) -> fn() -> Box<dyn Action> {
+    match lang {
+        Lang::En => || Box::new(SetLanguageEn),
+        Lang::Ja => || Box::new(SetLanguageJa),
+    }
+}
+
+pub fn menus(lang: Lang) -> Vec<MenuDef> {
+    let t = |k| lang.t(k);
+    let mut help = vec![
+        item(t(T::Usage), || Box::new(ShowShortcuts), Some("f1")),
+        Entry::Separator,
+    ];
+    // 言語の一覧（各言語自身の名前で表示し、選択中に ✓ を付ける）
+    for l in Lang::ALL {
+        let mark = if l == lang { "✓ " } else { "    " };
+        help.push(Entry::Item {
+            label: format!("{mark}{}", l.native_name()),
+            action: set_language_action(l),
+            shortcut: None,
+        });
+    }
+    help.push(Entry::Separator);
+    help.push(item(t(T::About), || Box::new(ShowAbout), None));
+
     vec![
         MenuDef {
-            title: "ファイル",
+            title: t(T::MenuFile),
             entries: vec![
-                item("新規作成", || Box::new(NewFile), Some("secondary-n")),
-                item("開く…", || Box::new(Open), Some("secondary-o")),
+                item(t(T::New), || Box::new(NewFile), Some("secondary-n")),
+                item(t(T::Open), || Box::new(Open), Some("secondary-o")),
                 Entry::Separator,
-                item("保存", || Box::new(Save), Some("secondary-s")),
-                item(
-                    "名前を付けて保存…",
-                    || Box::new(SaveAs),
-                    Some("secondary-shift-s"),
-                ),
+                item(t(T::Save), || Box::new(Save), Some("secondary-s")),
+                item(t(T::SaveAs), || Box::new(SaveAs), Some("secondary-shift-s")),
                 Entry::Separator,
-                item("終了", || Box::new(Quit), Some("secondary-q")),
+                item(t(T::Quit), || Box::new(Quit), Some("secondary-q")),
             ],
         },
         MenuDef {
-            title: "編集",
+            title: t(T::MenuEdit),
             entries: vec![
-                item("元に戻す", || Box::new(Undo), Some("secondary-z")),
-                item("やり直す", || Box::new(Redo), Some("secondary-shift-z")),
+                item(t(T::Undo), || Box::new(Undo), Some("secondary-z")),
+                item(t(T::Redo), || Box::new(Redo), Some("secondary-shift-z")),
                 Entry::Separator,
-                item("切り取り", || Box::new(Cut), Some("secondary-x")),
-                item("コピー", || Box::new(Copy), Some("secondary-c")),
-                item("貼り付け", || Box::new(Paste), Some("secondary-v")),
-                item("すべて選択", || Box::new(SelectAll), Some("secondary-a")),
+                item(t(T::Cut), || Box::new(Cut), Some("secondary-x")),
+                item(t(T::Copy), || Box::new(Copy), Some("secondary-c")),
+                item(t(T::Paste), || Box::new(Paste), Some("secondary-v")),
+                item(t(T::SelectAll), || Box::new(SelectAll), Some("secondary-a")),
                 Entry::Separator,
-                item("太字", || Box::new(Bold), Some("secondary-b")),
-                item("斜体", || Box::new(Italic), Some("secondary-i")),
+                item(t(T::Bold), || Box::new(Bold), Some("secondary-b")),
+                item(t(T::Italic), || Box::new(Italic), Some("secondary-i")),
                 item(
-                    "インラインコード",
+                    t(T::InlineCode),
                     || Box::new(InlineCode),
                     Some("secondary-e"),
                 ),
                 Entry::Separator,
                 item(
-                    "コマンドパレット…",
+                    t(T::CommandPalette),
                     || Box::new(TogglePalette),
                     Some("secondary-shift-p"),
                 ),
             ],
         },
         MenuDef {
-            title: "ヘルプ",
-            entries: vec![
-                item("使い方とキー操作", || Box::new(ShowShortcuts), Some("f1")),
-                Entry::Separator,
-                item("RabbitDown について", || Box::new(ShowAbout), None),
-            ],
+            title: t(T::MenuHelp),
+            entries: help,
         },
     ]
 }
@@ -136,17 +150,14 @@ pub fn shortcut_label(keys: &str) -> String {
 }
 
 /// 「使い方とキー操作」に載せる、メニュー以外の操作。
-pub fn extra_shortcuts() -> Vec<(String, &'static str)> {
+pub fn extra_shortcuts(lang: Lang) -> Vec<(String, &'static str)> {
     let mac = cfg!(target_os = "macos");
     let k = shortcut_label;
     vec![
-        (
-            k("enter"),
-            "改行（リスト・番号・引用・タスクは自動で継続、空の項目で終了）",
-        ),
+        (k("enter"), lang.t(T::HelpNewline)),
         (
             format!("{} / {}", k("tab"), k("shift-tab")),
-            "リストの字下げ / 字下げを戻す",
+            lang.t(T::HelpIndent),
         ),
         (
             if mac {
@@ -154,7 +165,7 @@ pub fn extra_shortcuts() -> Vec<(String, &'static str)> {
             } else {
                 k("ctrl-left") + " / " + &k("ctrl-right")
             },
-            "単語単位で移動",
+            lang.t(T::HelpWordMove),
         ),
         (
             if mac {
@@ -162,29 +173,32 @@ pub fn extra_shortcuts() -> Vec<(String, &'static str)> {
             } else {
                 k("ctrl-home") + " / " + &k("ctrl-end")
             },
-            "文書の先頭 / 末尾へ",
+            lang.t(T::HelpDocEdges),
         ),
-        (k("escape"), "パレットやダイアログを閉じる"),
+        (k("escape"), lang.t(T::HelpEscape)),
         (
-            format!("{}+クリック", if mac { "⌘" } else { "Ctrl" }),
-            "リンクを開く（.md はエディタで開く）",
+            lang.click_with(if mac { "⌘" } else { "Ctrl" }),
+            lang.t(T::HelpLinkClick),
         ),
-        ("ダブル / トリプルクリック".into(), "単語 / 行を選択"),
+        (
+            lang.t(T::HelpMultiClickKeys).to_string(),
+            lang.t(T::HelpMultiClick),
+        ),
     ]
 }
 
 /// macOS のネイティブメニューを作る。
 #[cfg(target_os = "macos")]
-pub fn native_menus() -> Vec<gpui::Menu> {
+pub fn native_menus(lang: Lang) -> Vec<gpui::Menu> {
     let mut out = vec![gpui::Menu {
         name: "RabbitDown".into(),
         items: vec![
-            gpui::MenuItem::action("RabbitDown について", ShowAbout),
+            gpui::MenuItem::action(lang.t(T::About), ShowAbout),
             gpui::MenuItem::separator(),
-            gpui::MenuItem::action("RabbitDown を終了", Quit),
+            gpui::MenuItem::action(lang.t(T::QuitApp), Quit),
         ],
     }];
-    for m in menus() {
+    for m in menus(lang) {
         let items = m
             .entries
             .into_iter()
@@ -213,7 +227,7 @@ mod tests {
     #[test]
     fn every_shortcut_matches_a_key_binding() {
         let bindings = crate::key_bindings();
-        for m in menus() {
+        for m in menus(Lang::Ja) {
             for e in m.entries {
                 let Entry::Item {
                     label,
@@ -232,6 +246,26 @@ mod tests {
                     found,
                     "メニュー「{label}」のショートカット {keys} が割り当てられていない"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn menus_follow_language_and_mark_current() {
+        for lang in Lang::ALL {
+            let ms = menus(lang);
+            assert_eq!(ms[0].title, lang.t(T::MenuFile));
+            let help_labels: Vec<String> = ms[2]
+                .entries
+                .iter()
+                .filter_map(|e| match e {
+                    Entry::Item { label, .. } => Some(label.clone()),
+                    _ => None,
+                })
+                .collect();
+            for l in Lang::ALL {
+                let mark = if l == lang { "✓ " } else { "    " };
+                assert!(help_labels.contains(&format!("{mark}{}", l.native_name())));
             }
         }
     }

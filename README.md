@@ -29,6 +29,7 @@ Requirements: a GPU driver with Vulkan (Linux), Metal (macOS), or DirectX 11 (Wi
 - IME (Japanese input): composing text is underlined and the cursor position is reported to the IME. Composition and commit undo as a single step
 - Undo/Redo, with consecutive typing grouped together
 - Menu bar (File, Edit, Help). On macOS it uses the native menu bar
+- Multiple languages (English, Japanese). Starts in your OS language; switch at any time from the Help menu or the command palette (the choice is remembered)
 - Help: "Usage and shortcuts" (F1) and "About RabbitDown"
 - New, Open, Save, and Save As. Where the OS save dialog is unavailable (for example, inside a container), Save As asks for a path instead
 - Command palette with fuzzy search over built-in and plugin commands
@@ -90,6 +91,19 @@ tar xf rabbitdown-*-linux.tar.gz && cd rabbitdown-*-linux
 
 The tar.gz package does not bundle libraries, so it needs libxkbcommon (normally present on desktop systems). Use the AppImage if you want nothing extra installed.
 
+## Languages
+
+The language at startup is chosen in this order:
+
+1. The `RABBITDOWN_LANG` environment variable (`en`, `ja`)
+2. The language last chosen from the menu (saved in the settings file)
+3. The OS language setting
+4. English
+
+Settings file location: `~/.config/rabbitdown/settings.conf` on Linux, `~/Library/Application Support/RabbitDown/settings.conf` on macOS, and `%APPDATA%\RabbitDown\settings.conf` on Windows.
+
+Translations live in `crates/rabbitdown-app/src/i18n.rs`; the comment at the top of that file explains how to add a language. Every text is an array with one entry per language, so a missing translation is a compile error.
+
 ## Project layout
 
 | Crate | Purpose |
@@ -102,7 +116,7 @@ The tar.gz package does not bundle libraries, so it needs libxkbcommon (normally
 
 Implement `rabbitdown_plugin_api::Plugin`. A plugin can:
 
-- Provide commands (listed in the command palette)
+- Provide commands (listed in the command palette; titles receive the UI language code so they can be localized)
 - Hook into saving (before save)
 - Render code blocks (API only; the app does not use it yet)
 

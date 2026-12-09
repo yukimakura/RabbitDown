@@ -26,7 +26,8 @@ pub struct Manifest {
 pub struct CommandSpec {
     /// プラグイン内で一意なID
     pub id: &'static str,
-    pub title: &'static str,
+    /// 表示名（`commands` に渡された言語で）
+    pub title: String,
 }
 
 /// コマンド実行時にプラグインへ渡す読み取り専用コンテキスト。
@@ -34,6 +35,8 @@ pub struct CommandContext<'a> {
     pub document: &'a Document,
     /// 選択範囲（バイトオフセット）
     pub selection: std::ops::Range<usize>,
+    /// UI の言語コード（`"en"`、`"ja"` など）。通知メッセージの言語に使う
+    pub locale: &'a str,
 }
 
 /// プラグインがホストに要求する操作。ホストが検証してから適用する。
@@ -60,7 +63,9 @@ pub enum BlockRender {
 pub trait Plugin: Send + Sync {
     fn manifest(&self) -> Manifest;
 
-    fn commands(&self) -> Vec<CommandSpec> {
+    /// 提供するコマンド。`locale` は UI の言語コード（`"en"`、`"ja"` など）で、
+    /// 対応していない言語なら英語で返すとよい。
+    fn commands(&self, _locale: &str) -> Vec<CommandSpec> {
         Vec::new()
     }
 
@@ -136,10 +141,10 @@ mod tests {
                 version: "0.1.0",
             }
         }
-        fn commands(&self) -> Vec<CommandSpec> {
+        fn commands(&self, _locale: &str) -> Vec<CommandSpec> {
             vec![CommandSpec {
                 id: "count",
-                title: "文字数を数える",
+                title: "文字数を数える".into(),
             }]
         }
         fn run_command(&self, _: &str, cx: &CommandContext) -> Vec<Effect> {
@@ -158,6 +163,7 @@ mod tests {
         let cx = CommandContext {
             document: &doc,
             selection: 0..0,
+            locale: "ja",
         };
         let effects = reg.run_command("rabbitdown.word-count/count", &cx).unwrap();
         assert_eq!(effects, vec![Effect::Notify("5 文字".into())]);

@@ -1345,7 +1345,7 @@ mod tests {
 
     #[test]
     fn chunked_analysis_matches_full() {
-        let src = include_str!("../../../examples/sample.md");
+        let src = include_str!("../../../examples/sample.ja.md");
         let mut a = Analyzer::new();
         let check = |a: &mut Analyzer, s: &str| {
             assert_eq!(normalize((*a.analyze(s)).clone()), normalize(analyze(s)));
@@ -1368,7 +1368,7 @@ mod tests {
     #[test]
     fn incremental_matches_full_on_many_edits() {
         // 擬似乱数で編集を繰り返し、毎回全文解析と一致することを確かめる
-        let base = include_str!("../../../examples/sample.md");
+        let base = include_str!("../../../examples/sample.ja.md");
         let pieces = [
             "a", "\n", "\n\n", "```", "- ", "  ", "# ", "**", "> ", "|", "あ",
         ];

@@ -1,27 +1,27 @@
-# RabbitDown サンプル
+# RabbitDown Sample
 
-**RabbitDown** は *書いたその場で* 整形される、`高速`な Markdown エディタです。
-カーソルのある行だけ Markdown 記号が見えます。[リンク](https://example.com) や ~~取り消し線~~ も使えます。
+**RabbitDown** is a `fast` Markdown editor that formats text *as you type*.
+Markdown markup is visible only on the line with the cursor. You can also use [links](https://example.com) and ~~strikethrough~~.
 
-## リスト
+## Lists
 
-- 箇条書き
-- ネストもできます
-  - Tab でインデント、Shift+Tab で戻す
-1. 番号付き
-2. Enter で番号が続きます
+- Bullet points
+- Nesting works too
+  - Tab to indent, Shift+Tab to outdent
+1. Numbered items
+2. Press Enter and numbering continues
 
-- [ ] 未完了のタスク
-- [x] 完了したタスク
+- [ ] An open task
+- [x] A finished task
 
-## 画像
+## Images
 
-![サンプル画像](assets/sample.png)
+![Sample image](assets/sample.png)
 
-## 引用とコード
+## Quotes and code
 
-> 引用文です。
-> 2行目も引用。
+> This is a quote.
+> The second line is quoted too.
 
 ```rust
 fn main() {
@@ -31,12 +31,12 @@ fn main() {
 
 ---
 
-### 表
+### Tables
 
-| 機能 | 状態 |
+| Feature | Status |
 |---|---|
-| 整形表示 | ✅ |
-| 日本語入力 | ✅ |
-| 絵文字 | 🐰 |
+| Live preview | ✅ |
+| IME input | ✅ |
+| Emoji | 🐰 |
 
-長い行の折り返しのテストです。長い行の折り返しのテストです。長い行の折り返しのテストです。長い行の折り返しのテストです。長い行の折り返しのテストです。
+This is a long line to test wrapping. This is a long line to test wrapping. This is a long line to test wrapping. This is a long line to test wrapping.

@@ -6,11 +6,13 @@
 mod chrome;
 mod element;
 mod fonts;
+mod i18n;
 mod layout;
 mod links;
 mod menu;
 mod palette;
 mod plugins;
+mod settings;
 mod theme;
 mod view;
 #[cfg(test)]
@@ -116,6 +118,21 @@ fn key_bindings() -> Vec<KeyBinding> {
     v
 }
 
+/// 表示言語を切り替える（すべてのウィンドウに反映し、設定に保存する）。
+pub(crate) fn set_language(lang: i18n::Lang, cx: &mut App) {
+    cx.set_global(lang);
+    #[cfg(target_os = "macos")]
+    cx.set_menus(menu::native_menus(lang));
+    // テストでは設定ファイルを書き換えない
+    if !cfg!(test) {
+        let mut s = settings::Settings::load();
+        s.set("language", lang.code());
+        if let Err(e) = s.save() {
+            log::warn!("設定を保存できませんでした: {e}");
+        }
+    }
+}
+
 fn main() {
     env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("info,naga=warn,blade_graphics=warn"),
@@ -126,9 +143,13 @@ fn main() {
 
     Application::new().run(move |cx: &mut App| {
         fonts::init(cx);
+        let saved = settings::Settings::load();
+        let lang = i18n::Lang::detect(saved.get("language"));
+        log::info!("language: {}", lang.code());
+        cx.set_global(lang);
         cx.bind_keys(key_bindings());
         #[cfg(target_os = "macos")]
-        cx.set_menus(menu::native_menus());
+        cx.set_menus(menu::native_menus(lang));
         // 最後のウィンドウを閉じたら終了する（Linux/Windows では自動で終了しないため）
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {

@@ -18,10 +18,14 @@ impl Plugin for WordCount {
         }
     }
 
-    fn commands(&self) -> Vec<CommandSpec> {
+    fn commands(&self, locale: &str) -> Vec<CommandSpec> {
+        let title = match locale {
+            "ja" => "文字数を数える",
+            _ => "Count characters",
+        };
         vec![CommandSpec {
             id: "count",
-            title: "文字数を数える",
+            title: title.into(),
         }]
     }
 
@@ -33,10 +37,12 @@ impl Plugin for WordCount {
             text.byte_slice(cx.selection.clone())
         };
         let chars = target.chars().filter(|c| !c.is_whitespace()).count();
-        vec![Effect::Notify(format!(
-            "{chars}文字（空白除く）・{}行",
-            target.len_lines()
-        ))]
+        let lines = target.len_lines();
+        let msg = match cx.locale {
+            "ja" => format!("{chars}文字（空白除く）・{lines}行"),
+            _ => format!("{chars} characters (excluding spaces), {lines} lines"),
+        };
+        vec![Effect::Notify(msg)]
     }
 }
 
@@ -51,6 +57,7 @@ mod tests {
         let cx = CommandContext {
             document: &doc,
             selection: 0..0,
+            locale: "ja",
         };
         assert_eq!(
             WordCount.run_command("count", &cx),
@@ -59,10 +66,25 @@ mod tests {
         let cx = CommandContext {
             document: &doc,
             selection: 0..6,
+            locale: "ja",
         };
         assert_eq!(
             WordCount.run_command("count", &cx),
             vec![Effect::Notify("2文字（空白除く）・1行".into())]
         );
+        // 英語
+        let cx = CommandContext {
+            document: &doc,
+            selection: 0..0,
+            locale: "en",
+        };
+        assert_eq!(
+            WordCount.run_command("count", &cx),
+            vec![Effect::Notify(
+                "5 characters (excluding spaces), 2 lines".into()
+            )]
+        );
+        assert_eq!(WordCount.commands("en")[0].title, "Count characters");
+        assert_eq!(WordCount.commands("ja")[0].title, "文字数を数える");
     }
 }

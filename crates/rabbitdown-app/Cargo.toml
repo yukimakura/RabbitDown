@@ -27,6 +27,7 @@ path = "src/main.rs"
 gpui.workspace = true
 env_logger = "0.11"
 log = "0.4"
+sys-locale = "0.3"
 rabbitdown-core.workspace = true
 rabbitdown-plugin-api.workspace = true
 

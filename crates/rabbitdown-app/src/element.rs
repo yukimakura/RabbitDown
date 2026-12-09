@@ -1075,7 +1075,7 @@ mod tests {
 
     #[test]
     fn incremental_sync_matches_full_rebuild() {
-        let mut text = include_str!("../../../examples/sample.md").to_string();
+        let mut text = include_str!("../../../examples/sample.ja.md").to_string();
         let mut a = Analyzer::new();
         let mut inc = HeightIndex::default();
         let edits = ["x", "\n\n## 追加\n\n", "- [ ] t\n", "```\nc\n```\n"];

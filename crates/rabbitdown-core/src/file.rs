@@ -29,7 +29,7 @@ pub enum LoadError {
 impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LoadError::NotUtf8 => write!(f, "UTF-8 として読み込めません"),
+            LoadError::NotUtf8 => write!(f, "not valid UTF-8"),
         }
     }
 }

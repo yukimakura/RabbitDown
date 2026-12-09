@@ -6,7 +6,7 @@
 
 書いたその場で整形表示されつつ、ネイティブの速さで動くことを目指す Markdown エディタ。Rust + [GPUI](https://www.gpui.rs/) 製。対象は Linux / macOS / Windows。
 
-![スクリーンショット](screenshot.png)
+![スクリーンショット](screenshot.ja.png)
 
 ## ダウンロード
 
@@ -29,6 +29,7 @@
 - 日本語入力（IME）: 変換中の文字に下線を表示し、カーソル位置を IME に伝える。変換から確定までを1回の Undo で戻せる
 - Undo/Redo: 連続した入力はまとめて戻す
 - メニューバー（ファイル・編集・ヘルプ）。macOS では OS 標準のメニューバーに表示する
+- 多言語対応（英語・日本語）。OS の言語に合わせて起動し、「ヘルプ」メニューかコマンドパレットからその場で切り替えられる（選んだ言語は保存される）
 - ヘルプ: 「使い方とキー操作」（F1）と「RabbitDown について」
 - 新規作成・開く・保存・名前を付けて保存。OS の保存ダイアログが使えない環境（コンテナ内など）では、保存先のパスを入力するダイアログになる
 - コマンドパレット: 組み込みのコマンドとプラグインのコマンドを、あいまい検索して実行する
@@ -90,6 +91,19 @@ tar xf rabbitdown-*-linux.tar.gz && cd rabbitdown-*-linux
 
 tar.gz 版はライブラリを同梱しないため、libxkbcommon が必要（デスクトップ環境には通常入っている）。何も入れずに使いたい場合は AppImage を使う。
 
+## 言語
+
+起動時の言語は、次の順で決まる。
+
+1. 環境変数 `RABBITDOWN_LANG`（`en`、`ja`）
+2. 前回メニューで選んだ言語（設定ファイルに保存）
+3. OS の言語設定
+4. 英語
+
+設定ファイルの場所: Linux は `~/.config/rabbitdown/settings.conf`、macOS は `~/Library/Application Support/RabbitDown/settings.conf`、Windows は `%APPDATA%\RabbitDown\settings.conf`。
+
+翻訳は `crates/rabbitdown-app/src/i18n.rs` にある。言語を追加する手順は、ファイル先頭のコメントを参照。各文言を言語数と同じ長さの配列で持っているため、訳が欠けているとコンパイルエラーになる。
+
 ## 構成
 
 | クレート | 役割 |
@@ -102,7 +116,7 @@ tar.gz 版はライブラリを同梱しないため、libxkbcommon が必要（
 
 `rabbitdown_plugin_api::Plugin` を実装する。できることは次のとおり。
 
-- コマンドを提供する（コマンドパレットに並ぶ）
+- コマンドを提供する（コマンドパレットに並ぶ。表示名は UI の言語コードを受け取って言語ごとに返せる）
 - 保存前フック
 - コードブロックの描画（API のみ。アプリ側は未対応）
 
