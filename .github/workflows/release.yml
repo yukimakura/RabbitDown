@@ -1,0 +1,125 @@
+# タグ（v1.2.3 など）を push すると、各プラットフォーム向けにビルドして GitHub Release に公開する。
+# 手動実行（workflow_dispatch）ではビルドと成果物のアップロードだけ行い、Release は作らない。
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: タグと Cargo.toml のバージョンが一致するか確認
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          crate=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$crate" != "$tag" ]; then
+            echo "::error::タグ ($tag) と Cargo.toml のバージョン ($crate) が一致しません"
+            exit 1
+          fi
+
+  linux:
+    needs: version
+    name: linux-${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # 古い glibc（2.31）でビルドして、多くのディストリビューションで動くようにする
+    container: debian:bullseye
+    steps:
+      - name: 依存パッケージ
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v4
+      - name: ビルド依存
+        run: sh packaging/linux/install-build-deps.sh
+      - name: Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p rabbitdown-app
+      - name: Package (AppImage, tar.gz)
+        run: |
+          packaging/linux/build-appimage.sh
+          packaging/linux/make-tarball.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+
+  macos:
+    needs: version
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (universal)
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --locked -p rabbitdown-app --target aarch64-apple-darwin
+          cargo build --release --locked -p rabbitdown-app --target x86_64-apple-darwin
+      - name: Package (.app, dmg)
+        env:
+          # 署名用の証明書を設定した場合のみ使う（未設定ならアドホック署名）
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: packaging/macos/bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*
+
+  windows:
+    needs: version
+    runs-on: windows-2022
+    env:
+      # VC++ ランタイムを静的リンクし、別途インストール不要にする
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p rabbitdown-app
+      - name: Package (zip)
+        shell: pwsh
+        run: ./packaging/windows/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: チェックサム
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

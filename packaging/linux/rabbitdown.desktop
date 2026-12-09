@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=RabbitDown
+GenericName=Markdown Editor
+GenericName[ja]=Markdown エディタ
+Comment=Fast Markdown editor with live preview
+Comment[ja]=書いたその場で整形表示される高速な Markdown エディタ
+Exec=rabbitdown %f
+Icon=rabbitdown
+Terminal=false
+Categories=Office;TextEditor;Utility;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;editor;notes;
+StartupWMClass=rabbitdown

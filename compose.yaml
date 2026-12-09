@@ -1,0 +1,39 @@
+# 使い方:
+#   docker compose build
+#   docker compose run --rm dev cargo run        # ウィンドウ起動（ホストの Wayland に表示）
+#   docker compose run --rm dev cargo test
+#   docker compose run --rm dev bash
+name: rabbitdown
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        USER_UID: "${UID:-1000}"
+        USER_GID: "${GID:-100}"
+    image: rabbitdown-dev
+    user: "${UID:-1000}:${GID:-100}"
+    working_dir: /workspace
+    environment:
+      HOME: /home/dev
+      XDG_RUNTIME_DIR: /tmp/xdg
+      WAYLAND_DISPLAY: "${WAYLAND_DISPLAY:-wayland-0}"
+      # DISPLAY は意図的に渡さない（Wayland 失敗時に X11 へ黙って落ちるのを防ぐ）
+      LANG: C.UTF-8
+      RUST_LOG: "${RUST_LOG:-info,naga=warn}"
+      RUST_BACKTRACE: "1"
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - .:/workspace
+      - "${XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-0}:/tmp/xdg/${WAYLAND_DISPLAY:-wayland-0}"
+      - cargo-registry:/opt/cargo/registry
+      - cargo-git:/opt/cargo/git
+      - target:/target
+
+volumes:
+  cargo-registry:
+  cargo-git:
+  target:

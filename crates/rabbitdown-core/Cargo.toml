@@ -1,0 +1,12 @@
+[package]
+name = "rabbitdown-core"
+description = "RabbitDown のドキュメントモデル（UI非依存）"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ropey.workspace = true
+pulldown-cmark.workspace = true
+unicode-segmentation.workspace = true

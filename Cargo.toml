@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/rabbitdown-app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+rust-version = "1.92"
+
+[workspace.dependencies]
+# gpui-component 0.13 は gpui のフォーク(gpui-pre)に依存しており混在できないため、
+# 公式 gpui を厳密に固定して使う。
+gpui = "=0.2.2"
+ropey = "1.6"
+pulldown-cmark = { version = "0.13", default-features = false }
+unicode-segmentation = "1.12"
+
+rabbitdown-core = { path = "crates/rabbitdown-core" }
+rabbitdown-plugin-api = { path = "crates/rabbitdown-plugin-api" }
+
+[profile.dev]
+# 自前クレートも軽く最適化（デバッグ実行でも操作感を確認できるように）
+opt-level = 1
+
+[profile.dev.package."*"]
+# 依存クレートは最適化しておく（GPUIはdebugだと描画が重い）
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

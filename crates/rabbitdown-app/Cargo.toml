@@ -1,0 +1,37 @@
+[package]
+name = "rabbitdown-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[package.metadata.bundle]
+# macOS / Linux パッケージ作成（cargo-bundle）用
+name = "RabbitDown"
+identifier = "dev.rabbitdown.RabbitDown"
+icon = [
+    "../../assets/icons/rabbitdown-32.png",
+    "../../assets/icons/rabbitdown-128.png",
+    "../../assets/icons/rabbitdown-256.png",
+    "../../assets/icons/rabbitdown-512.png",
+    "../../assets/icons/rabbitdown.png",
+]
+category = "public.app-category.productivity"
+short_description = "書いたその場で整形表示される高速 Markdown エディタ"
+
+[[bin]]
+name = "rabbitdown"
+path = "src/main.rs"
+
+[dependencies]
+gpui.workspace = true
+env_logger = "0.11"
+log = "0.4"
+rabbitdown-core.workspace = true
+rabbitdown-plugin-api.workspace = true
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
