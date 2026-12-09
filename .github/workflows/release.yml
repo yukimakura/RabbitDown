@@ -43,6 +43,16 @@ jobs:
     # 古い glibc（2.31）でビルドして、多くのディストリビューションで動くようにする
     container: debian:bullseye
     steps:
+      # Debian 11 はサポート終了で通常のミラーから外れているため、最初にアーカイブへ切り替える
+      - name: apt のミラーをアーカイブに切り替え
+        run: |
+          rm -f /etc/apt/sources.list.d/*
+          printf '%s\n' \
+            'deb http://archive.debian.org/debian bullseye main' \
+            'deb http://archive.debian.org/debian bullseye-updates main' \
+            'deb http://archive.debian.org/debian-security bullseye-security main' \
+            > /etc/apt/sources.list
+          echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive
       - name: 依存パッケージ
         run: |
           apt-get update && apt-get install -y --no-install-recommends git ca-certificates
